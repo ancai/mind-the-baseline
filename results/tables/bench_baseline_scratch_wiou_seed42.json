@@ -1,0 +1,13 @@
+{
+  "name": "baseline_scratch_wiou_seed42",
+  "weights": "runs/detect/baseline_scratch_wiou_seed42/weights/best.pt",
+  "imgsz": 640,
+  "protocol": "batch=1 forward only, interleaved across models, warmup=30, 200 runs x3 median",
+  "latency_ms": 4.903,
+  "fps": 203.9,
+  "samples_ms": [
+    4.903,
+    5.029,
+    4.897
+  ]
+}

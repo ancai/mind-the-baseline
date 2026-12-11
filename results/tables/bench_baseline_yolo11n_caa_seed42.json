@@ -1,0 +1,13 @@
+{
+  "name": "baseline_yolo11n_caa_seed42",
+  "weights": "runs/detect/baseline_yolo11n_caa_seed42/weights/best.pt",
+  "imgsz": 640,
+  "protocol": "batch=1 forward only, interleaved across models, warmup=30, 200 runs x3 median",
+  "latency_ms": 5.654,
+  "fps": 176.9,
+  "samples_ms": [
+    5.633,
+    5.77,
+    5.654
+  ]
+}

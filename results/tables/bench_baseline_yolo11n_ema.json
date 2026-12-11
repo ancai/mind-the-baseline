@@ -1,0 +1,13 @@
+{
+  "name": "baseline_yolo11n_ema",
+  "weights": "runs/detect/baseline_yolo11n_ema/weights/best.pt",
+  "imgsz": 640,
+  "protocol": "batch=1 forward only, interleaved across models, warmup=30, 200 runs x3 median",
+  "latency_ms": 6.835,
+  "fps": 146.3,
+  "samples_ms": [
+    6.809,
+    6.852,
+    6.835
+  ]
+}
