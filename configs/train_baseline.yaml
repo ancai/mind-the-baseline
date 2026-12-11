@@ -1,0 +1,39 @@
+# Stage 0 unified training protocol: shared by all baselines and improved models; only the model field changes.
+model: models/yolo11n.pt
+data: neu-det.yml
+
+# Training scale
+epochs: 300
+patience: 300        # Same as epochs, disabling early stopping so every model runs the same number of epochs
+imgsz: 640
+batch: 64
+device: 0
+workers: 8
+cache: false
+
+# Optimizer (AdamW is more stable than SGD on small datasets; fixed explicitly to avoid auto drifting with the config)
+optimizer: AdamW
+lr0: 0.001
+lrf: 0.01
+momentum: 0.937
+weight_decay: 0.0005
+warmup_epochs: 3.0
+cos_lr: false
+
+# Reproducibility
+seed: 42
+deterministic: true
+amp: true
+
+# Data augmentation (keep defaults, do not introduce extra variables)
+mosaic: 1.0
+close_mosaic: 10
+scale: 0.5
+fliplr: 0.5
+
+# Validation and output
+val: true
+plots: true
+save_period: -1
+name: baseline_yolo11n
+exist_ok: false

@@ -1,0 +1,13 @@
+path: ./datasets # Dataset root directory
+train: images/train
+val: images/val
+nc: 6 # NEU-DET has 6 defect classes
+names:
+  [
+    "crazing",
+    "inclusion",
+    "patches",
+    "pitted_surface",
+    "rolled-in_scale",
+    "scratches",
+  ]

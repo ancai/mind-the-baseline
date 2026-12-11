@@ -1,0 +1,245 @@
+{
+  "baseline": {
+    "per_class": [
+      {
+        "class": "crazing",
+        "gt": 170,
+        "tp": 73,
+        "fp_bg": 12,
+        "fp_loc": 71,
+        "fp_cls": 0,
+        "fp_dup": 5,
+        "fn": 97,
+        "fp_total": 88
+      },
+      {
+        "class": "inclusion",
+        "gt": 182,
+        "tp": 144,
+        "fp_bg": 51,
+        "fp_loc": 33,
+        "fp_cls": 0,
+        "fp_dup": 9,
+        "fn": 38,
+        "fp_total": 93
+      },
+      {
+        "class": "patches",
+        "gt": 196,
+        "tp": 179,
+        "fp_bg": 18,
+        "fp_loc": 23,
+        "fp_cls": 0,
+        "fp_dup": 6,
+        "fn": 17,
+        "fp_total": 47
+      },
+      {
+        "class": "pitted_surface",
+        "gt": 73,
+        "tp": 60,
+        "fp_bg": 2,
+        "fp_loc": 6,
+        "fp_cls": 0,
+        "fp_dup": 6,
+        "fn": 13,
+        "fp_total": 14
+      },
+      {
+        "class": "rolled-in_scale",
+        "gt": 127,
+        "tp": 91,
+        "fp_bg": 12,
+        "fp_loc": 47,
+        "fp_cls": 0,
+        "fp_dup": 6,
+        "fn": 36,
+        "fp_total": 65
+      },
+      {
+        "class": "scratches",
+        "gt": 86,
+        "tp": 80,
+        "fp_bg": 16,
+        "fp_loc": 7,
+        "fp_cls": 0,
+        "fp_dup": 7,
+        "fn": 6,
+        "fp_total": 30
+      }
+    ],
+    "overall": {
+      "class": "all",
+      "gt": 834,
+      "tp": 627,
+      "fp_bg": 111,
+      "fp_loc": 187,
+      "fp_cls": 0,
+      "fp_dup": 39,
+      "fn": 207,
+      "fp_total": 337
+    }
+  },
+  "ema": {
+    "per_class": [
+      {
+        "class": "crazing",
+        "gt": 170,
+        "tp": 82,
+        "fp_bg": 16,
+        "fp_loc": 72,
+        "fp_cls": 0,
+        "fp_dup": 10,
+        "fn": 88,
+        "fp_total": 98
+      },
+      {
+        "class": "inclusion",
+        "gt": 182,
+        "tp": 138,
+        "fp_bg": 45,
+        "fp_loc": 29,
+        "fp_cls": 0,
+        "fp_dup": 9,
+        "fn": 44,
+        "fp_total": 83
+      },
+      {
+        "class": "patches",
+        "gt": 196,
+        "tp": 185,
+        "fp_bg": 23,
+        "fp_loc": 19,
+        "fp_cls": 0,
+        "fp_dup": 9,
+        "fn": 11,
+        "fp_total": 51
+      },
+      {
+        "class": "pitted_surface",
+        "gt": 73,
+        "tp": 60,
+        "fp_bg": 0,
+        "fp_loc": 7,
+        "fp_cls": 0,
+        "fp_dup": 6,
+        "fn": 13,
+        "fp_total": 13
+      },
+      {
+        "class": "rolled-in_scale",
+        "gt": 127,
+        "tp": 89,
+        "fp_bg": 19,
+        "fp_loc": 59,
+        "fp_cls": 0,
+        "fp_dup": 11,
+        "fn": 38,
+        "fp_total": 89
+      },
+      {
+        "class": "scratches",
+        "gt": 86,
+        "tp": 79,
+        "fp_bg": 14,
+        "fp_loc": 7,
+        "fp_cls": 0,
+        "fp_dup": 4,
+        "fn": 7,
+        "fp_total": 25
+      }
+    ],
+    "overall": {
+      "class": "all",
+      "gt": 834,
+      "tp": 633,
+      "fp_bg": 117,
+      "fp_loc": 193,
+      "fp_cls": 0,
+      "fp_dup": 49,
+      "fn": 201,
+      "fp_total": 359
+    }
+  },
+  "cbam": {
+    "per_class": [
+      {
+        "class": "crazing",
+        "gt": 170,
+        "tp": 68,
+        "fp_bg": 10,
+        "fp_loc": 68,
+        "fp_cls": 0,
+        "fp_dup": 4,
+        "fn": 102,
+        "fp_total": 82
+      },
+      {
+        "class": "inclusion",
+        "gt": 182,
+        "tp": 139,
+        "fp_bg": 34,
+        "fp_loc": 31,
+        "fp_cls": 0,
+        "fp_dup": 10,
+        "fn": 43,
+        "fp_total": 75
+      },
+      {
+        "class": "patches",
+        "gt": 196,
+        "tp": 182,
+        "fp_bg": 17,
+        "fp_loc": 27,
+        "fp_cls": 0,
+        "fp_dup": 6,
+        "fn": 14,
+        "fp_total": 50
+      },
+      {
+        "class": "pitted_surface",
+        "gt": 73,
+        "tp": 62,
+        "fp_bg": 0,
+        "fp_loc": 7,
+        "fp_cls": 0,
+        "fp_dup": 8,
+        "fn": 11,
+        "fp_total": 15
+      },
+      {
+        "class": "rolled-in_scale",
+        "gt": 127,
+        "tp": 87,
+        "fp_bg": 8,
+        "fp_loc": 35,
+        "fp_cls": 0,
+        "fp_dup": 7,
+        "fn": 40,
+        "fp_total": 50
+      },
+      {
+        "class": "scratches",
+        "gt": 86,
+        "tp": 78,
+        "fp_bg": 14,
+        "fp_loc": 10,
+        "fp_cls": 0,
+        "fp_dup": 3,
+        "fn": 8,
+        "fp_total": 27
+      }
+    ],
+    "overall": {
+      "class": "all",
+      "gt": 834,
+      "tp": 616,
+      "fp_bg": 83,
+      "fp_loc": 178,
+      "fp_cls": 0,
+      "fp_dup": 38,
+      "fn": 218,
+      "fp_total": 299
+    }
+  }
+}

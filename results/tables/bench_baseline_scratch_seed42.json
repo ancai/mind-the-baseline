@@ -1,0 +1,13 @@
+{
+  "name": "baseline_scratch_seed42",
+  "weights": "runs/detect/baseline_scratch_seed42/weights/best.pt",
+  "imgsz": 640,
+  "protocol": "batch=1 forward only, interleaved across models, warmup=30, 200 runs x3 median",
+  "latency_ms": 4.926,
+  "fps": 203.0,
+  "samples_ms": [
+    4.926,
+    4.991,
+    4.913
+  ]
+}
