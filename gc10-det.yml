@@ -1,0 +1,17 @@
+path: ./datasets/GC10-DET # 数据集根目录
+train: images/train
+val: images/val
+nc: 10
+names:
+  [
+    "punch",
+    "weld_line",
+    "crescent_gap",
+    "water_spot",
+    "oil_spot",
+    "silk_spot",
+    "inclusion",
+    "rolled_pit",
+    "crease",
+    "waist_folding",
+  ]

@@ -1,0 +1,111 @@
+{
+  "tag": "gc10_scratch_seed1",
+  "weights": "runs/detect/gc10_scratch_seed1/weights/best.pt",
+  "data": "gc10-det.yml",
+  "split": "val",
+  "imgsz": 640,
+  "classes": 10,
+  "instances": 686,
+  "precision": 0.7562543705182654,
+  "recall": 0.6148455098614292,
+  "mAP50": 0.6570028418260984,
+  "mAP50-95": 0.3474900668004555,
+  "params_m": 2.584,
+  "gflops": 6.382,
+  "layers": 100,
+  "latency_ms": 5.469,
+  "fps": 182.8,
+  "benchmark": "batch=1 forward only, no NMS",
+  "per_class": [
+    {
+      "class_id": 0,
+      "class": "punch",
+      "instances": 58,
+      "precision": 0.9717651277697863,
+      "recall": 0.9655172413793104,
+      "mAP50": 0.9747834933869327,
+      "mAP50-95": 0.5707585421993023
+    },
+    {
+      "class_id": 1,
+      "class": "weld_line",
+      "instances": 104,
+      "precision": 0.7438871854261402,
+      "recall": 0.8099319372213322,
+      "mAP50": 0.8382246906714397,
+      "mAP50-95": 0.4425671794265619
+    },
+    {
+      "class_id": 2,
+      "class": "crescent_gap",
+      "instances": 59,
+      "precision": 0.8494248324161665,
+      "recall": 0.9561976422784548,
+      "mAP50": 0.9408665005041914,
+      "mAP50-95": 0.6202259765296756
+    },
+    {
+      "class_id": 3,
+      "class": "water_spot",
+      "instances": 85,
+      "precision": 0.8624198725539363,
+      "recall": 0.7375045295805752,
+      "mAP50": 0.8038302054214727,
+      "mAP50-95": 0.43549298584421187
+    },
+    {
+      "class_id": 4,
+      "class": "oil_spot",
+      "instances": 80,
+      "precision": 0.6281807822721786,
+      "recall": 0.575,
+      "mAP50": 0.6265590385974608,
+      "mAP50-95": 0.30671033931852854
+    },
+    {
+      "class_id": 5,
+      "class": "silk_spot",
+      "instances": 183,
+      "precision": 0.6369174916436178,
+      "recall": 0.5355191256830601,
+      "mAP50": 0.564846428787486,
+      "mAP50-95": 0.23493830786308845
+    },
+    {
+      "class_id": 6,
+      "class": "inclusion",
+      "instances": 54,
+      "precision": 0.4606988979177769,
+      "recall": 0.35185185185185186,
+      "mAP50": 0.3144948611502867,
+      "mAP50-95": 0.1062625798468968
+    },
+    {
+      "class_id": 7,
+      "class": "rolled_pit",
+      "instances": 15,
+      "precision": 1.0,
+      "recall": 0.21693277061970645,
+      "mAP50": 0.3245941452851097,
+      "mAP50-95": 0.14664094090789329
+    },
+    {
+      "class_id": 8,
+      "class": "crease",
+      "instances": 16,
+      "precision": 0.7581506901424119,
+      "recall": 0.1875,
+      "mAP50": 0.368385108567081,
+      "mAP50-95": 0.17187042399444225
+    },
+    {
+      "class_id": 9,
+      "class": "waist_folding",
+      "instances": 32,
+      "precision": 0.6510988250406393,
+      "recall": 0.8125,
+      "mAP50": 0.8134439458895235,
+      "mAP50-95": 0.4394333920739541
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "stem": "crazing_111",
+    "class": "crazing",
+    "case": "improved"
+  },
+  {
+    "stem": "crazing_127",
+    "class": "crazing",
+    "case": "improved"
+  },
+  {
+    "stem": "crazing_119",
+    "class": "crazing",
+    "case": "unresolved"
+  },
+  {
+    "stem": "pitted_surface_216",
+    "class": "pitted_surface",
+    "case": "improved"
+  },
+  {
+    "stem": "pitted_surface_96",
+    "class": "pitted_surface",
+    "case": "improved"
+  },
+  {
+    "stem": "rolled-in_scale_193",
+    "class": "rolled-in_scale",
+    "case": "improved"
+  },
+  {
+    "stem": "rolled-in_scale_275",
+    "class": "rolled-in_scale",
+    "case": "improved"
+  },
+  {
+    "stem": "rolled-in_scale_213",
+    "class": "rolled-in_scale",
+    "case": "unresolved"
+  }
+]

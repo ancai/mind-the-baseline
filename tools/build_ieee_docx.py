@@ -1,0 +1,352 @@
+"""由 results/paper/draft.md 生成 IEEE Access 官方模板排版的 Word 稿件。
+
+前提：需先下载官方模板（不随仓库分发）：
+  https://ieeeaccess.ieee.org/wp-content/uploads/2025/08/Access-Template-2024.docx
+用法：
+  python3 tools/build_ieee_docx.py [--template /path/to/Access-Template-2024.docx]
+
+- 以官方模板为基底，清空示例正文但保留其样式（Paper Title/AU/PI/Abstract/IT/
+  H1_List/PARA/H2_First/H2_Cont/Table Caption/Table Title/Fig Caption/Figure Caption/Ref_1）。
+- 题名/作者/摘要/索引词占单栏首页；正文自 "I. INTRODUCTION" 起转入模板的双栏连续节。
+- 宽表与 Fig. 5 临时切到单栏（跨栏），结束后恢复双栏。
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+from pathlib import Path
+
+from docx import Document
+from docx.enum.section import WD_SECTION
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Cm, Pt
+
+from build_docx import CAPTIONS, FIG_FILES, INSERT, TABLE_FILES
+
+ROOT = Path(__file__).resolve().parents[1]
+PAPER = ROOT / "results" / "paper"
+DRAFT = PAPER / "draft.md"
+OUT = PAPER / "manuscript_ieeeaccess.docx"
+COL_WIDTH_CM = 8.2
+FULL_WIDTH_CM = 17.0
+ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
+
+AUTHOR = "Ancai Liang"
+AFFILIATION = "Rizhao Polytechnic University, Rizhao 276826, China"
+EMAIL = "ancaiu9@gmail.com"
+ORCID = "0009-0002-5396-7875"
+
+
+def clean_heading(text: str) -> str:
+    """去掉标题里为排版插入的 “(Table 1, Fig. 1)” 之类标记。"""
+    return re.sub(r"\s*\((?:Table|Fig)[^)]*\)\s*$", "", text).strip()
+
+
+# ---------- 模板与分栏 ----------
+def load_template(path: Path) -> Document:
+    if not path.exists():
+        raise SystemExit(f"template not found: {path}\nDownload: "
+                         "https://ieeeaccess.ieee.org/wp-content/uploads/2025/08/Access-Template-2024.docx")
+    doc = Document(str(path))
+    body = doc.element.body
+    sect_pr = body.find(qn("w:sectPr"))
+    for child in list(body):
+        if child is not sect_pr:
+            body.remove(child)
+    for section in doc.sections:
+        for part in (section.header, section.footer):
+            for p in part.paragraphs:
+                for run in list(p.runs):
+                    run._r.getparent().remove(run._r)
+        set_cols(section, 1)
+    return doc
+
+
+def set_cols(section, num: int, space: int = 400) -> None:
+    sect_pr = section._sectPr
+    cols = sect_pr.find(qn("w:cols"))
+    if cols is None:
+        cols = OxmlElement("w:cols")
+        sect_pr.append(cols)
+    cols.set(qn("w:num"), str(num))
+    cols.set(qn("w:equalWidth"), "1")
+    if num > 1:
+        cols.set(qn("w:space"), str(space))
+
+
+def switch(doc: Document, num: int):
+    section = doc.add_section(WD_SECTION.CONTINUOUS)
+    set_cols(section, num)
+    return section
+
+
+# ---------- 行内标记 ----------
+def add_runs(paragraph, text: str) -> None:
+    for token in re.split(r"(\*\*[^*]+\*\*|\*[^*]+\*)", text):
+        if not token:
+            continue
+        if token.startswith("**") and token.endswith("**"):
+            paragraph.add_run(token[2:-2]).bold = True
+        elif token.startswith("*") and token.endswith("*") and len(token) > 2:
+            paragraph.add_run(token[1:-1]).italic = True
+        else:
+            paragraph.add_run(token)
+
+
+def para(doc: Document, text: str, style: str = "PARA"):
+    p = doc.add_paragraph(style=style)
+    add_runs(p, text)
+    return p
+
+
+def heading(doc: Document, text: str, style: str):
+    p = doc.add_paragraph(style=style)
+    p.add_run(text)
+    ppr = p._p.get_or_add_pPr()
+    num = OxmlElement("w:numPr")
+    ilvl = OxmlElement("w:ilvl")
+    ilvl.set(qn("w:val"), "0")
+    num_id = OxmlElement("w:numId")
+    num_id.set(qn("w:val"), "0")  # 关闭模板样式的自动编号，改用显式编号
+    num.append(ilvl)
+    num.append(num_id)
+    ppr.insert(1, num)  # pStyle 之后，符合 OOXML 子元素顺序
+    return p
+
+
+# ---------- 表与图 ----------
+def set_cell_border(cell, **kwargs) -> None:
+    tc_pr = cell._tc.get_or_add_tcPr()
+    borders = OxmlElement("w:tcBorders")
+    for edge in ("top", "bottom"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "single")
+        el.set(qn("w:sz"), str(kwargs.get(edge, 4)))
+        el.set(qn("w:color"), "000000")
+        borders.append(el)
+    tc_pr.append(borders)
+
+
+def add_table(doc: Document, key: str, number: int) -> None:
+    _, caption = CAPTIONS[key]
+    cap = doc.add_paragraph(style="Table Caption")
+    cap.add_run(f"TABLE {number}")
+    doc.add_paragraph(caption, style="Table Title")
+
+    lines = TABLE_FILES[key].read_text(encoding="utf-8").splitlines()
+    notes: list[str] = []
+    i = 0
+    while i < len(lines):
+        stripped = lines[i].strip()
+        if stripped.startswith("###"):
+            doc.add_paragraph(stripped.lstrip("#").strip(), style="Table Title")
+            i += 1
+            continue
+        if stripped.startswith("|"):
+            block = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                block.append(lines[i].strip())
+                i += 1
+            rows = [[c.strip() for c in row.strip().strip("|").split("|")] for row in block]
+            rows = [r for r in rows if not all(re.fullmatch(r":?-{2,}:?", c) for c in r)]
+            if not rows:
+                continue
+            table = doc.add_table(rows=len(rows), cols=len(rows[0]))
+            table.alignment = WD_TABLE_ALIGNMENT.CENTER
+            table.autofit = True
+            for r, row in enumerate(rows):
+                for c, value in enumerate(row):
+                    cell = table.cell(r, c)
+                    cell.text = ""
+                    p = cell.paragraphs[0]
+                    p.alignment = WD_ALIGN_PARAGRAPH.LEFT if c == 0 else WD_ALIGN_PARAGRAPH.CENTER
+                    p.paragraph_format.space_after = Pt(0)
+                    run = p.add_run(value.replace("**", ""))
+                    run.font.size = Pt(7)
+                    if r == 0:
+                        run.bold = True
+                        set_cell_border(cell, top=8, bottom=6)
+                    if r == len(rows) - 1:
+                        set_cell_border(cell, top=0, bottom=8)
+            continue
+        if stripped.startswith("*") and stripped.endswith("*") and len(stripped) > 2:
+            notes.append(stripped.strip("*"))
+        i += 1
+    for note in notes:
+        p = doc.add_paragraph(style="Table Title")
+        p.add_run(note).font.size = Pt(7)
+
+
+def add_figure(doc: Document, key: str, number: int) -> None:
+    label_para = doc.add_paragraph(style="Fig Caption")
+    label_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    label_para.add_run(f"FIGURE {number}")
+    img = doc.add_paragraph()
+    img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    width = Cm(FULL_WIDTH_CM if key == "fig5" else COL_WIDTH_CM)
+    img.add_run().add_picture(str(FIG_FILES[key]), width=width)
+    _, caption = CAPTIONS[key]
+    doc.add_paragraph(caption, style="Figure Caption")
+
+
+def flush(doc: Document, keys: list[str] | None) -> None:
+    for key in keys or []:
+        if key.startswith("table"):
+            switch(doc, 1)
+            add_table(doc, key, int(key[-1]))
+            switch(doc, 2)
+        elif key == "fig5":
+            switch(doc, 1)
+            add_figure(doc, key, int(key[-1]))
+            switch(doc, 2)
+        else:
+            add_figure(doc, key, int(key[-1]))
+
+
+# ---------- 主流程 ----------
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--template", default="/tmp/Access-Template-2024.docx")
+    args = ap.parse_args()
+
+    doc = load_template(Path(args.template))
+    lines = DRAFT.read_text(encoding="utf-8").splitlines()
+
+    title = ""
+    abstract = ""
+    index_terms = ""
+    start = 0
+    in_abstract = False
+    for i, line in enumerate(lines):
+        s = line.strip()
+        if s.startswith("# ") and not title:
+            title = s[2:].strip()
+        elif re.match(r"^##\s+\d+\.", s):
+            start = i
+            break
+        elif s.lower() == "## abstract":
+            in_abstract = True
+        elif s.startswith("**Index Terms**"):
+            index_terms = re.sub(r"^\*\*Index Terms\*\*:\s*", "", s)
+        elif in_abstract and s:
+            abstract = s
+            in_abstract = False
+
+    p = doc.add_paragraph(title, style="Paper Title")
+    doc.add_paragraph(AUTHOR, style="AU")
+    doc.add_paragraph(AFFILIATION, style="PI_No Space")
+    doc.add_paragraph(f"Corresponding author: {AUTHOR} (e-mail: {EMAIL}).", style="PI")
+    doc.add_paragraph(f"ORCID: {ORCID}", style="PI")
+
+    p = doc.add_paragraph(style="Abstract")
+    p.add_run("ABSTRACT ").bold = True
+    add_runs(p, abstract)
+    p = doc.add_paragraph(style="IT")
+    p.add_run("INDEX TERMS ").bold = True
+    p.add_run(index_terms)
+
+    switch(doc, 2)
+
+    h1 = 0
+    sub = 0
+    refs = 0
+    pending: list[str] | None = None
+    i = start
+    while i < len(lines):
+        raw = lines[i].rstrip()
+        s = raw.strip()
+        if not s or s == "---" or s.startswith("> "):
+            i += 1
+            continue
+
+        if s.startswith("## "):
+            text = s[3:].strip()
+            if text.startswith("Appendix B"):
+                break
+            flush(doc, pending)
+            pending = None
+            if text.startswith("References"):
+                heading(doc, "REFERENCES", "H1_List (Space)")
+                refs = 1
+                i += 1
+                continue
+            m = re.match(r"^(\d+)\.\s*(.+)$", text)
+            if m:
+                h1 += 1
+                sub = 0
+                style = "H1_List (No Space)" if h1 == 1 else "H1_List (Space)"
+                name = clean_heading(m.group(2))
+                heading(doc, f"{ROMAN[h1 - 1]}. {name.upper()}", style)
+                pending = next((v for k, v in INSERT.items() if name.startswith(k.split(" ", 1)[1])), None)
+            else:
+                heading(doc, text.upper(), "H1_List (Space)")
+            i += 1
+            continue
+
+        if s.startswith("### "):
+            text = s[4:].strip()
+            flush(doc, pending)
+            pending = None
+            sub += 1
+            m = re.match(r"^\d+(?:\.\d+)*\.?\s*(.+)$", text)
+            name = clean_heading(m.group(1) if m else text)
+            style = "H2_First" if sub == 1 else "H2_Cont"
+            heading(doc, f"{chr(64 + sub)}. {name.upper()}", style)
+            pending = next((v for k, v in INSERT.items() if text.startswith(k)), None)
+            i += 1
+            continue
+
+        if s.startswith("|"):
+            block = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                block.append(lines[i].strip())
+                i += 1
+            rows = [[c.strip() for c in row.strip().strip("|").split("|")] for row in block]
+            rows = [r for r in rows if not all(re.fullmatch(r":?-{2,}:?", c) for c in r)]
+            if rows:
+                table = doc.add_table(rows=len(rows), cols=len(rows[0]))
+                table.alignment = WD_TABLE_ALIGNMENT.CENTER
+                for r, row in enumerate(rows):
+                    for c, value in enumerate(row):
+                        cell = table.cell(r, c)
+                        cell.text = ""
+                        par = cell.paragraphs[0]
+                        par.paragraph_format.space_after = Pt(0)
+                        run = par.add_run(value.replace("**", ""))
+                        run.font.size = Pt(7)
+                        if r == 0:
+                            run.bold = True
+            continue
+
+        if re.match(r"^\d+\.\s", s) and refs:
+            idx = re.match(r"^(\d+)\.\s*(.*)$", s)
+            p = doc.add_paragraph(style="Ref_1")
+            p.add_run(f"[{idx.group(1)}] ")
+            add_runs(p, idx.group(2))
+            i += 1
+            continue
+
+        if s.startswith("- "):
+            para(doc, "• " + s[2:], "PARA_Indent")
+            i += 1
+            continue
+
+        if re.match(r"^\d+\.\s", s):
+            para(doc, s, "PARA_Indent")
+            i += 1
+            continue
+
+        para(doc, s)
+        i += 1
+
+    flush(doc, pending)
+    doc.save(OUT)
+    print(f"[saved] {OUT}")
+
+
+if __name__ == "__main__":
+    main()

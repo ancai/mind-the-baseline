@@ -1,0 +1,41 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+._*
+*.cache
+
+# 环境与编辑器
+.venv/
+venv/
+.idea/
+.vscode/
+.screenshots/
+.ipynb_checkpoints/
+
+# 日志
+logs/
+*.log
+
+# 数据集本体与训练产物不入库，划分以 splits/*.json 为准
+datasets/images/
+datasets/labels/
+datasets/*.zip
+datasets/*.tar.gz
+datasets/GC10-DET/
+runs/
+*.pt
+*.onnx
+*.engine
+*.torchscript
+
+# 评估临时输出
+results/tables/val_runs/
+
+# 构建产物（可由 tools/build_*.py 重新生成）
+results/paper/manuscript.docx
+results/paper/manuscript_ieeeaccess.docx
+results/paper/manuscript_ieeeaccess.pdf
+
+# 办公软件临时文件
+~$*
+.~*

@@ -1,0 +1,75 @@
+{
+  "tag": "baseline_yolo11n_ema_p34_seed42",
+  "weights": "runs/detect/baseline_yolo11n_ema_p34_seed42/weights/best.pt",
+  "data": "neu-det.yml",
+  "split": "val",
+  "imgsz": 640,
+  "classes": 6,
+  "instances": 834,
+  "precision": 0.7733118043468115,
+  "recall": 0.7436224223726553,
+  "mAP50": 0.7937405780655434,
+  "mAP50-95": 0.4579026735628886,
+  "params_m": 2.587,
+  "gflops": 6.513,
+  "layers": 114,
+  "latency_ms": 6.892,
+  "fps": 145.1,
+  "benchmark": "batch=1 forward only, no NMS",
+  "per_class": [
+    {
+      "class_id": 0,
+      "class": "crazing",
+      "instances": 170,
+      "precision": 0.5638148432618729,
+      "recall": 0.27647058823529413,
+      "mAP50": 0.42085057482022187,
+      "mAP50-95": 0.16284819412507884
+    },
+    {
+      "class_id": 1,
+      "class": "inclusion",
+      "instances": 182,
+      "precision": 0.7414114787263033,
+      "recall": 0.8076923076923077,
+      "mAP50": 0.8364746250811091,
+      "mAP50-95": 0.44132206616719644
+    },
+    {
+      "class_id": 2,
+      "class": "patches",
+      "instances": 196,
+      "precision": 0.8375158387258048,
+      "recall": 0.9030612244897959,
+      "mAP50": 0.9326141224249533,
+      "mAP50-95": 0.6226157259040835
+    },
+    {
+      "class_id": 3,
+      "class": "pitted_surface",
+      "instances": 73,
+      "precision": 0.8982407818950776,
+      "recall": 0.8356164383561644,
+      "mAP50": 0.9063842344830764,
+      "mAP50-95": 0.563315520767434
+    },
+    {
+      "class_id": 4,
+      "class": "rolled-in_scale",
+      "instances": 127,
+      "precision": 0.6864657968875547,
+      "recall": 0.7086614173228346,
+      "mAP50": 0.7047444199771054,
+      "mAP50-95": 0.373495976122206
+    },
+    {
+      "class_id": 5,
+      "class": "scratches",
+      "instances": 86,
+      "precision": 0.9124220865842556,
+      "recall": 0.9302325581395349,
+      "mAP50": 0.9613754916067935,
+      "mAP50-95": 0.583818558291333
+    }
+  ]
+}

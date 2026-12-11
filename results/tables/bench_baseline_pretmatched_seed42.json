@@ -1,0 +1,13 @@
+{
+  "name": "baseline_pretmatched_seed42",
+  "weights": "runs/detect/baseline_pretmatched_seed42/weights/best.pt",
+  "imgsz": 640,
+  "protocol": "batch=1 forward only, interleaved across models, warmup=30, 200 runs x3 median",
+  "latency_ms": 4.989,
+  "fps": 200.5,
+  "samples_ms": [
+    4.945,
+    4.993,
+    4.989
+  ]
+}
