@@ -1,0 +1,424 @@
+\documentclass[10pt,lineno]{wlpeerj}
+\usepackage[T1]{fontenc}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{url}
+\setlength{\emergencystretch}{2em}
+\title{Baseline construction confounds reported attention gains in YOLO11n for steel surface defect detection: a controlled multi-seed study}
+\author[1]{Ancai Liang}
+\author[1]{Shouquan Zhang}
+\affil[1]{Rizhao Polytechnic University, Rizhao 276826, China}
+\corrauthor[1]{Ancai Liang}{ancaiu9@gmail.com}
+\begin{document}
+\begin{abstract}
+\textbf{Background.} Attention modules are routinely inserted into YOLO detectors for steel surface defect detection, but their reported gains are rarely evaluated against a consistently constructed baseline. A common protocol compares a COCO-pretrained YOLO11n baseline whose detection head has an 80-channel classification branch with attention variants built from a configuration file that specifies a 64-channel branch. The module under test is therefore confounded with detection-head construction.\par
+\textbf{Methods.} We evaluated efficient multi-scale attention (EMA) in the P3--P5 detection branches of YOLO11n on NEU-DET with a fixed 1440/360 split and five training seeds; the primary models (scratch baseline, EMA, CBAM, CAA, EMA-Light, and WIoU) were trained from scratch. Three five-seed baselines were compared under the same training protocol: scratch, backbone/neck-only transfer with a matched 64-channel head, and the stock COCO-pretrained baseline; the latter two loaded pretrained weights. The comparison was repeated on GC10-DET with three seeds. We also performed an error-type decomposition and module (convolutional block attention module, CBAM; context anchor attention, CAA), placement (P3 + P4 vs. P3--P5), and loss (Wise-IoU) ablations.\par
+\textbf{Results.} EMA achieved $0.791 \pm 0.008$ mean average precision at an intersection-over-union threshold of 0.50 (mAP50) and $0.465 \pm 0.005$ mAP50-95 (mAP averaged over thresholds 0.50--0.95), versus $0.785 \pm 0.009$ and $0.460 \pm 0.006$ for scratch. The gains (+0.6 and +0.45 percentage points; p = 0.34 and p = 0.19) were not statistically significant, whereas batch-1 latency increased by 38\%. On NEU-DET, baseline controls showed that backbone/neck transfer alone changed mAP50 by $-0.3$ percentage points (p = 0.52), while restoring the COCO detection head reduced mAP50 by 1.5 percentage points (p = 0.010); together, the stock baseline was 1.8 percentage points worse than scratch, inflating the apparent EMA gain to +2.3 percentage points (p = 0.010). On GC10-DET the bias reversed: the stock baseline was 3.2 percentage points mAP50 better than scratch (p = 0.0071), so the same EMA models appeared to lose 1.8 percentage points instead of gaining 2.3. Error decomposition showed that EMA removed 6 missed detections but added 22 false positives; CBAM and CAA were comparable to EMA, P3 + P4 matched P3--P5, and Wise-IoU yielded no gain.\par
+\textbf{Conclusions.} In mAP50, baseline construction shifts the reported attention gain by 1.8--3.2 percentage points in either direction, exceeding the baseline-controlled module effect and reversing sign across datasets. Small architectural effects on small defect datasets should be evaluated over multiple seeds against identically constructed baselines, with the construction protocol reported explicitly.
+\end{abstract}
+\maketitle
+\noindent\textbf{Keywords:} attention mechanism; baseline mismatch; detection head construction; error decomposition; GC10-DET; multi-seed evaluation; NEU-DET; surface defect detection; YOLO11n
+
+\section{Introduction}
+
+Automated visual inspection of steel strip surfaces is a long-standing industrial task. Among public benchmarks, NEU-DET (Song and Yan 2013) is particularly challenging because its six defect categories include low-contrast, texture-like patterns (crazing, pitted\_surface, rolled-in\_scale) whose appearance is close to the background texture of hot-rolled steel. Modern one-stage detectors such as the YOLO family achieve high throughput, but on NEU-DET the hardest categories still exhibit AP50 far below the average across categories.
+
+A common remedy is to insert attention modules---SE (Hu et al. 2018), CBAM (Woo et al. 2018), coordinate attention (Hou et al. 2021), EMA (Ouyang et al. 2023), or context anchor attention (Cai et al. 2024)---into the detector. However, three methodological issues recur in this literature: (i) improvements are frequently reported from a single training run with different protocols across compared methods; (ii) attention is inserted at ad-hoc locations without studying placement; and (iii) accuracy gains are attributed to mechanisms (e.g., "background suppression") without direct evidence. A fourth issue, seldom discussed, concerns the \textbf{baseline itself}: a baseline fine-tuned from COCO-pretrained weights inherits an 80-channel classification branch in its detection head, whereas an attention variant is typically constructed from a configuration file with a 64-channel branch. The two differ in more than the module under test.
+
+This paper takes a different angle. Rather than proposing yet another module, we ask a focused question: \textbf{Does attention in the P3--P5 detection branches provide reproducible gains for low-contrast defects, and does the specific module matter?} We use EMA-enhanced YOLO11n as the study vehicle and answer with a multi-seed, fixed-protocol evaluation in which the primary comparison models are trained from scratch under identical conditions, complemented by an explicit error-type decomposition and a three-way baseline control that separates the detection head from backbone/neck initialization.
+
+\textbf{Contributions.}
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item Under a unified protocol, a fixed 1440/360 split and five seeds, with \textbf{both models trained from scratch}, injecting EMA into the P3--P5 detection branches yields +0.6 pp mAP50 and +0.45 pp mAP50-95. The difference is positive on four of five seeds for mAP50-95 (three of five for mAP50) but \textbf{not statistically significant} (mAP50 p = 0.34, mAP50-95 p = 0.19); we report it as a small, directionally consistent effect rather than a confirmed improvement.
+\item We decompose a \textbf{baseline-construction artifact} that inflates reported gains. Three five-seed baselines show that the stock COCO-pretrained baseline is 1.8 pp mAP50 and 1.05 pp mAP50-95 worse than scratch training (p = 0.0028 and p = 0.0097). The decomposition is metric-dependent: on mAP50, a matched-width pretrained model (same 64-channel head, transferred backbone/neck) is not significantly different from scratch ($-0.3$ pp, p = 0.52), whereas restoring the COCO detection head---which widens the classification branch (64$\rightarrow$80 channels), COCO-initializes its feature layers, and COCO-initializes the box-regression branch---accounts for $-1.5$ pp (p = 0.010). On mAP50-95, the split is reversed: matched-width transfer accounts for $-0.75$ pp (p = 0.056) and head restoration for $-0.30$ pp (p = 0.021). Under the conventional protocol, the same EMA models appear to gain +2.3 pp mAP50 with p = 0.010. A cross-dataset repetition on GC10-DET (three seeds) shows that this bias is dataset-dependent rather than universal: on this dataset, the stock baseline is 3.2 pp mAP50 \emph{better} than scratch (p = 0.0071), so the same EMA models appear to lose 1.8 pp and the conventional protocol is conservative instead of inflationary.
+\item An error decomposition (background / localization / classification / duplicate false positives, plus missed detections) and module (CBAM, CAA), placement (P3 + P4 vs. P3--P5), and loss (Wise-IoU) ablations show that errors are dominated by missed and poorly localized defects (classification false positives $\approx$0), that the three attention modules show no statistically detectable differences, and that P3 + P4 matches P3--P5, so the P5 insertion can be dropped. Because no low-resolution-only or P5-only placement was tested, we do not claim that high-resolution placement is generally superior.
+\end{enumerate}
+
+\section{Related Work}
+
+\subsection{Deep learning for steel surface defect detection}
+
+NEU-DET (Song and Yan 2013) has become a standard benchmark for CNN-based steel inspection. Recent journal works improve one-stage detectors along two main directions. \textbf{Lightweight backbone and neck design}: YOLO-SDS replaces the YOLOv8 backbone with StarNet and adds a lightweight DWR module to balance accuracy and inference time on strip steel images (Chu et al. 2024); FEM-YOLO builds a lightweight feature network with parameter sharing on top of YOLOv8n (Liu et al. 2025). \textbf{Attention-enhanced multi-scale fusion}: MSAF-YOLO designs a multi-scale attention fusion network for high-precision steel surface defect detection (Wang et al. 2026); ELG-YOLO combines multi-scale feature fusion with attention mechanisms (Chen et al. 2026). These studies report steady accuracy gains, but improvements are still measured from single training runs under heterogeneous protocols, and attention modules are inserted at ad-hoc locations without controlled placement, cross-module comparison, or a matched baseline---the gap addressed in this work.
+
+\subsection{Attention mechanisms in detection}
+
+SE (Hu et al. 2018) recalibrates channels via global pooling; CBAM (Woo et al. 2018) adds spatial attention with pooled channel statistics; coordinate attention (Hou et al. 2021) encodes positional information through axis-separated pooling. EMA (Ouyang et al. 2023) groups channels and models cross-spatial dependencies with two softmax-based cross-attention branches, and CAA (Cai et al. 2024) captures long-range context with strip-shaped depth-wise convolutions. These modules differ in formulation but all inject contextual weighting into intermediate features; their relative value under identical protocols is rarely compared.
+
+\subsection{IoU-based regression losses}
+
+CIoU and DIoU (Zheng et al. 2020) penalize geometric discrepancies between predicted and ground-truth boxes. Wise-IoU (Tong et al. 2023) introduces a distance-based penalty with a dynamic nonmonotonic focusing mechanism that downweights high-quality anchors and emphasizes ordinary ones. Because low-contrast defects have ambiguous boundaries, a natural hypothesis is that WIoU helps on NEU-DET; we test this hypothesis directly and find no significant benefit.
+
+\section{Materials and methods}
+
+\subsection{Baseline detector}
+
+We use YOLO11n (Ultralytics 8.4.227) (Jocher and Qiu 2024) built from \texttt{configs/\allowbreak{}models/\allowbreak{}yolo11n.yaml} with 2.583 M parameters and 6.377 GFLOPs at $640 \times 640$ input. Its head produces three detection scales with strides 8/16/32 (P3/P4/P5). Two kinds of variants are studied: attention variants modify the detection branches by inserting a module on the feature map fed to Detect, and the loss variant replaces only the bounding-box regression criterion (WIoU) without changing the network. The backbone, neck, and training protocol are otherwise identical across all models.
+
+For the baseline controls of Section~\ref{sec:baseline-control}, we use two additional initializations of the same 24-layer graph. The \textbf{matched-width pretrained} control loads \texttt{yolo11n.pt} and transfers only shape-compatible backbone/neck tensors into the 64-channel configuration (\texttt{--init-\allowbreak{}weights}), leaving the detection head randomly initialized; this isolates initialization while holding the architecture fixed (2.583 M parameters, 6.377 GFLOPs). The \textbf{stock COCO-pretrained} control uses \texttt{models/\allowbreak{}yolo11n.pt} directly, as is common in the literature. Because the checkpoint was trained on 80 COCO classes, its classification branch is 80 channels wide (2.598 M parameters, 6.443 GFLOPs). Re-heading to six classes leaves only the final class prediction layer random, while the 80-channel feature layers and the box branch retain their COCO values. Note that the M$\rightarrow$W contrast therefore changes three coupled factors---classification-branch width (64$\rightarrow$80), the initialization of its feature layers, and the initialization of the box-regression branch---and Section~\ref{sec:baseline-control} treats them jointly rather than attributing the difference to head width alone.
+
+\subsection{Efficient multi-scale attention}
+
+Given an input tensor $X \in \mathbb{R}^{C \times H \times W}$, EMA reshapes it into G subgroups ($G = 8$). For each group:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{Coordinate encoding}: average pooling along H and W produces two 1-D descriptors, concatenated and fused by a $1 \times 1$ convolution, then split and passed through sigmoid gates $g_h \in \mathbb{R}^{H \times 1}$, $g_w \in \mathbb{R}^{1 \times W}$.
+\item \textbf{Two branches}: GroupNorm normalizes the gated input to form branch $x_1$, while a $3 \times 3$ convolution applied to the ungated grouped input forms branch $x_2$.
+\item \textbf{Cross-spatial weighting}: global descriptors of each branch are softmax-normalized and multiplied with the other branch's spatial features; the two products are summed and passed through a sigmoid to produce per-group spatial weights $W \in \mathbb{R}^{1 \times H \times W}$.
+\end{enumerate}
+
+The group-wise output is obtained by element-wise multiplication with W ($X \odot W$), a content-dependent spatial modulation that preserves the tensor shape and adds few parameters.
+
+\subsection{Attention placement}
+
+One EMA module is appended to the feature map feeding each detection scale (after the C3k2 block of the P3, P4, and P5 branches), so the Detect layer consumes attention-modulated features at strides 8/16/32. Relative to the scratch baseline, this adds 0.014 M parameters (+0.53\%) and 0.204 GFLOPs (+3.2\%). A light variant (EMA-Light) inserts EMA only at P3 and P4; it reduces latency by 0.62 ms, i.e., about 33\% of the full EMA overhead, which shows that the P3/P4 branches dominate the cost but the small ($20 \times 20$) P5 attention is not negligible.
+
+\subsection{Training and statistical evaluation}
+
+All primary models (scratch baseline, EMA, CBAM, CAA, EMA-Light, and WIoU) are trained \textbf{from scratch from their YAML configuration files}; no pretrained weights are loaded for these models. The two pretrained controls of Section~\ref{sec:baseline-control} (M and W) are introduced separately and are not trained from scratch. All models share one protocol: 300 epochs without early stopping, batch 64, input $640 \times 640$, AdamW (lr0 = 1e-3, lrf = 0.01, momentum 0.937, weight decay 5e-4, 3 warmup epochs), AMP, deterministic mode, mosaic with close\_mosaic = 10, scale = 0.5, fliplr = 0.5. Five seeds (42, 0, 1, 2, 3) are used for Baseline/EMA/CBAM and three seeds (42, 0, 1) for CAA, EMA-Light, and WIoU. A manifest fixes the split (8:2, seed 42, sha256-verified). We report mean$\pm$std and same-seed paired t-tests (two-sided, df = 4 for n = 5); per-seed signs are reported for key comparisons. Precision and recall are reported at the maximum-F1 operating point, following the Ultralytics evaluation convention. The cross-dataset check of Section~\ref{sec:cross-dataset} applies the same protocol, unchanged, to a second dataset with its own sha256-verified 8:2 split and three seeds (42, 0, 1).
+
+For the controls of Section~\ref{sec:baseline-control}, the baseline is additionally trained with the same protocol in two other ways: (i) from \texttt{models/\allowbreak{}yolo11n.pt} with \texttt{--init-\allowbreak{}weights}, which transfers only shape-compatible backbone/neck tensors into the 64-channel graph and leaves the head random; and (ii) from \texttt{models/\allowbreak{}yolo11n.pt} directly, the conventional fine-tuning setup, which keeps the 80-channel classification branch while re-heading the outputs to six classes.
+
+\subsection{Error-type decomposition}
+
+To move beyond scalar AP, we decompose predictions at a fixed operating point (conf = 0.25, match IoU = 0.5) into TP; FN (unmatched ground truth); FP\_bg (IoU \textless{} 0.1 with every GT); FP\_loc (best same-class IoU between 0.1 and 0.5); FP\_cls (IoU $\geq$ 0.5 with a different class); and FP\_dup (duplicate on an already matched GT). A higher threshold check (conf = 0.5) tests operating-point sensitivity.
+
+\section{Results}
+
+\subsection{Dataset and implementation}
+
+NEU-DET contains 1800 grayscale $200 \times 200$ images over six categories; our split contains 1440 training and 360 validation images with 834 annotated validation instances. A second benchmark, GC10-DET, is used for the cross-dataset check in Section~\ref{sec:cross-dataset}. Experiments were run on a single RTX 4090 with PyTorch 2.3.0+cu121 and Ultralytics 8.4.227. Latency is measured as batch-1 forward only (no NMS), as the median of $3 \times 200$ runs with an interleaved benchmark across models, averaged over the seeds covered (Table~\ref{tab:efficiency}).
+
+\subsection{Main results}
+
+With both models trained from scratch, the baseline reaches mAP50 $0.785 \pm 0.009$ and mAP50-95 $0.460 \pm 0.006$; EMA reaches $0.791 \pm 0.008$ and $0.465 \pm 0.005$, i.e., +0.6 pp mAP50 and +0.45 pp mAP50-95, with recall rising from 0.727 to 0.734. Same-seed differences are positive for four of five seeds (mean $\Delta$mAP50-95 = +0.0045, sd = 0.0064; one seed = $-0.0026$), and the paired t-test gives t = 1.56, p = 0.19 (mAP50: t = 1.09, p = 0.34). \textbf{The effect is therefore small, directionally consistent, and not statistically significant at n = 5.}
+
+Per class (Table~\ref{tab:per-class}), mAP50-95 improves on scratches (0.578$\rightarrow$0.594) and pitted\_surface (0.582$\rightarrow$0.593), is essentially unchanged on crazing (0.172$\rightarrow$0.176), inclusion (0.439$\rightarrow$0.439) and rolled-in\_scale (0.371$\rightarrow$0.374), and is slightly lower on patches (0.618$\rightarrow$0.613); the $\pm$1$\sigma$ intervals of all per-class differences overlap. Training curves (Fig.~\ref{fig:training}) show EMA marginally above the baseline in the late phase (last-30-epoch means 0.4545 vs. 0.4507) but with \textbf{overlapping $\pm$1 std bands}, i.e., no sustained separation; the early advantage of EMA (up to +0.12 around epoch 50) is transient and belongs to the random-initialization phase.
+
+\begin{table}[htbp]
+\centering
+\caption{Overall detection performance on NEU-DET (mean$\pm$std; n = 5 for Baseline/EMA/CBAM, n = 3 otherwise). Parentheses give differences from the scratch-initialized baseline; the last row is an initialization control.}
+\label{tab:overall}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}*{5}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Method} & \textbf{n} & \textbf{P} & \textbf{R} & \textbf{mAP50} & \textbf{mAP50-95} \\
+\midrule
+Baseline (scratch init) & 5 & $0.760 \pm 0.027$ & $0.727 \pm 0.016$ & $0.785 \pm 0.009$ & $0.460 \pm 0.006$ \\
+Baseline (matched-width pretrained init) & 5 & $0.764 \pm 0.014$ (+0.003) & $0.731 \pm 0.013$ (+0.004) & $0.782 \pm 0.007$ (-0.003) & $0.453 \pm 0.002$ (-0.008) \\
+EMA (P3-P5) & 5 & $0.767 \pm 0.021$ (+0.007) & $0.734 \pm 0.008$ (+0.007) & $0.791 \pm 0.008$ (+0.006) & $0.465 \pm 0.005$ (+0.004) \\
+CBAM (P3-P5) & 5 & $0.746 \pm 0.026$ (-0.014) & $0.745 \pm 0.015$ (+0.018) & $0.790 \pm 0.005$ (+0.005) & $0.463 \pm 0.007$ (+0.003) \\
+CAA (P3-P5) & 3 & $0.741 \pm 0.032$ (-0.020) & $0.734 \pm 0.003$ (+0.007) & $0.785 \pm 0.006$ (-0.000) & $0.458 \pm 0.008$ (-0.002) \\
+EMA-Light (P3-P4) & 3 & $0.757 \pm 0.022$ (-0.003) & $0.733 \pm 0.010$ (+0.006) & $0.788 \pm 0.005$ (+0.003) & $0.465 \pm 0.006$ (+0.004) \\
+Baseline + WIoU & 3 & $0.747 \pm 0.021$ (-0.013) & $0.737 \pm 0.022$ (+0.010) & $0.786 \pm 0.003$ (+0.001) & $0.463 \pm 0.002$ (+0.003) \\
+Baseline (stock COCO-pretrained, 80-ch cls branch) & 5 & $0.752 \pm 0.035$ (-0.009) & $0.725 \pm 0.024$ (-0.002) & $0.767 \pm 0.005$ (-0.018) & $0.450 \pm 0.003$ (-0.010) \\
+\bottomrule
+\end{tabularx}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\scriptsize\raggedright
+\emph{Values in parentheses are differences from the scratch-initialized baseline. Baseline/EMA/CBAM use 5 seeds; the other rows use 3 seeds. The two pretrained rows are baseline controls, not reference methods: the matched-width variant transfers only backbone/neck weights into the same 64-channel graph.}\par
+\end{minipage}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Per-class AP50 and AP50-95 (mean$\pm$std across seeds).}
+\label{tab:per-class}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}*{6}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Class} & \textbf{Baseline (scratch init)} & \textbf{EMA (P3-P5)} & \textbf{CBAM (P3-P5)} & \textbf{CAA (P3-P5)} & \textbf{EMA-Light (P3-P4)} & \textbf{Baseline + WIoU} \\
+\midrule
+crazing & $0.445 \pm 0.015$ & $0.446 \pm 0.020$ & $0.451 \pm 0.021$ & $0.427 \pm 0.027$ & $0.433 \pm 0.015$ & $0.441 \pm 0.024$ \\
+inclusion & $0.816 \pm 0.006$ & $0.814 \pm 0.019$ & $0.822 \pm 0.010$ & $0.824 \pm 0.014$ & $0.823 \pm 0.016$ & $0.824 \pm 0.008$ \\
+patches & $0.943 \pm 0.001$ & $0.936 \pm 0.009$ & $0.937 \pm 0.007$ & $0.931 \pm 0.004$ & $0.933 \pm 0.011$ & $0.929 \pm 0.005$ \\
+pitted\_surface & $0.884 \pm 0.009$ & $0.896 \pm 0.007$ & $0.885 \pm 0.015$ & $0.881 \pm 0.007$ & $0.885 \pm 0.019$ & $0.883 \pm 0.017$ \\
+rolled-in\_scale & $0.702 \pm 0.034$ & $0.715 \pm 0.010$ & $0.719 \pm 0.018$ & $0.728 \pm 0.020$ & $0.710 \pm 0.023$ & $0.722 \pm 0.026$ \\
+scratches & $0.921 \pm 0.015$ & $0.936 \pm 0.011$ & $0.924 \pm 0.012$ & $0.918 \pm 0.013$ & $0.945 \pm 0.014$ & $0.915 \pm 0.035$ \\
+\bottomrule
+\end{tabularx}
+\par\vspace{4pt}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}*{6}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Class} & \textbf{Baseline (scratch init)} & \textbf{EMA (P3-P5)} & \textbf{CBAM (P3-P5)} & \textbf{CAA (P3-P5)} & \textbf{EMA-Light (P3-P4)} & \textbf{Baseline + WIoU} \\
+\midrule
+crazing & $0.172 \pm 0.009$ & $0.176 \pm 0.008$ & $0.180 \pm 0.011$ & $0.161 \pm 0.003$ & $0.176 \pm 0.011$ & $0.169 \pm 0.010$ \\
+inclusion & $0.439 \pm 0.009$ & $0.439 \pm 0.013$ & $0.438 \pm 0.016$ & $0.438 \pm 0.017$ & $0.438 \pm 0.014$ & $0.442 \pm 0.011$ \\
+patches & $0.618 \pm 0.018$ & $0.613 \pm 0.010$ & $0.617 \pm 0.007$ & $0.620 \pm 0.004$ & $0.621 \pm 0.018$ & $0.608 \pm 0.009$ \\
+pitted\_surface & $0.582 \pm 0.009$ & $0.593 \pm 0.012$ & $0.586 \pm 0.024$ & $0.572 \pm 0.023$ & $0.576 \pm 0.026$ & $0.576 \pm 0.023$ \\
+rolled-in\_scale & $0.371 \pm 0.021$ & $0.374 \pm 0.013$ & $0.367 \pm 0.019$ & $0.368 \pm 0.017$ & $0.375 \pm 0.017$ & $0.388 \pm 0.007$ \\
+scratches & $0.578 \pm 0.009$ & $0.594 \pm 0.012$ & $0.588 \pm 0.019$ & $0.590 \pm 0.022$ & $0.602 \pm 0.016$ & $0.597 \pm 0.014$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig1_per_class_map.png}
+\caption{Per-class detection performance (mean$\pm$std over five seeds).}
+\label{fig:per-class}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig2_training_curves.png}
+\caption{Validation AP during training (five-seed mean$\pm$std, 7-epoch moving average).}
+\label{fig:training}
+\end{figure}
+
+\subsection{Efficiency}
+
+Relative to the scratch baseline (4.93 ms), EMA raises batch-1 latency to 6.82 ms (+1.89 ms, +38.3\%) for +0.014 M parameters (+0.53\%) and +0.204 GFLOPs (+3.2\%). CBAM (5.86 ms) and CAA (5.65 ms) are cheaper at comparable accuracy. EMA-Light preserves the full-EMA accuracy (0.465 vs. 0.465 mAP50-95) at 6.20 ms, a 0.62 ms saving ($\approx$33\% of the EMA overhead). The two baselines with the same 64-channel graph have indistinguishable latency (scratch 4.93 ms, matched-width 4.94 ms); the stock COCO-pretrained baseline is 4.99 ms.
+
+\begin{table}[htbp]
+\centering
+\caption{Model complexity and inference latency (batch = 1 forward only; median of $3 \times 200$ runs per seed, mean$\pm$std across seeds).}
+\label{tab:efficiency}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}*{4}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Method} & \textbf{Params (M)} & \textbf{GFLOPs} & \textbf{Latency (ms)} & \textbf{FPS} \\
+\midrule
+Baseline (scratch init) & 2.583 & 6.377 & $4.93 \pm 0.01$ & 202.8 \\
+Baseline (matched-width pretrained init) & 2.583 & 6.377 & $4.94 \pm 0.04$ & 202.3 \\
+EMA (P3-P5) & 2.597 & 6.581 & $6.82 \pm 0.04$ & 146.7 \\
+CBAM (P3-P5) & 2.594 & 6.380 & $5.86 \pm 0.04$ & 170.6 \\
+CAA (P3-P5) & 2.767 & 6.807 & $5.65 \pm 0.01$ & 176.9 \\
+EMA-Light (P3-P4) & 2.587 & 6.513 & $6.20 \pm 0.03$ & 161.3 \\
+Baseline + WIoU & 2.583 & 6.377 & $4.93 \pm 0.02$ & 202.9 \\
+Baseline (stock COCO-pretrained, 80-ch cls branch) & 2.598 & 6.443 & $4.99 \pm 0.02$ & 200.5 \\
+\bottomrule
+\end{tabularx}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\scriptsize\raggedright
+\emph{Latency: batch = 1 forward only, all models benchmarked interleaved on the same GPU state, median of $3 \times 200$ runs, mean$\pm$std over seeds. WIoU does not change the network structure. The per-run \texttt{latency\_\allowbreak{}ms} stored in the result JSONs comes from the evaluation timer and differs from these benchmark values; use the \texttt{bench\_\allowbreak{}*.json} files.}\par
+\end{minipage}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig3_accuracy_latency.png}
+\caption{Accuracy--latency trade-off at $640 \times 640$ (batch = 1 forward).}
+\label{fig:latency}
+\end{figure}
+
+\subsection{Error analysis}
+
+At conf = 0.25 (seed-42 weights), EMA increases TP from 627 to 633 and reduces FN from 207 to 201, while FP\_total rises from 337 to 359 (FP\_bg 111$\rightarrow$117, FP\_loc 187$\rightarrow$193, FP\_dup 39$\rightarrow$49). Classification errors are zero for all models. The gain is thus a conversion of six misses into true positives, accompanied by more duplicate and poorly localized false alarms. At conf = 0.5, EMA retains more TPs (518 vs. 491) but emits substantially more FPs (111 vs. 70), and its medium-confidence-band precision is lower (0.317 vs. 0.337), even though its maximum recall at conf = 0.25 is slightly higher (0.759 vs. 0.752). CBAM behaves more conservatively throughout (TP 616, FP 299), which is consistent with all three modules landing at statistically indistinguishable AP.
+
+Per class, EMA's reduction of misses is concentrated on crazing (TP 73$\rightarrow$82, FN 97$\rightarrow$88) and patches (FN 17$\rightarrow$11), while on rolled-in\_scale, it increases localization FP (47$\rightarrow$59) and TP decreases slightly (91$\rightarrow$89). \textbf{The mechanism is a modest recall extension on the hardest low-contrast categories, not background suppression}, and it does not translate into a significant aggregate AP gain.
+
+\begin{table}[htbp]
+\centering
+\caption{Error decomposition at conf = 0.25 and IoU = 0.5 (360 validation images, seed-42 weights), with confidence-band analysis and a conf = 0.5 check.}
+\label{tab:error}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}*{7}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Model} & \textbf{TP} & \textbf{FN} & \textbf{FP\_bg} & \textbf{FP\_loc} & \textbf{FP\_cls} & \textbf{FP\_dup} & \textbf{FP\_total} \\
+\midrule
+Baseline (scratch init) & 627 & 207 & 111 & 187 & 0 & 39 & 337 \\
+EMA (P3-P5) & 633 & 201 & 117 & 193 & 0 & 49 & 359 \\
+CBAM (P3-P5) & 616 & 218 & 83 & 178 & 0 & 38 & 299 \\
+\bottomrule
+\end{tabularx}
+\par\vspace{4pt}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}*{7}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Class} & \textbf{Model} & \textbf{GT} & \textbf{TP} & \textbf{FN} & \textbf{FP\_bg} & \textbf{FP\_loc} & \textbf{FP\_dup} \\
+\midrule
+crazing & Baseline (scratch init) & 170 & 73 & 97 & 12 & 71 & 5 \\
+crazing & EMA (P3-P5) & 170 & 82 & 88 & 16 & 72 & 10 \\
+crazing & CBAM (P3-P5) & 170 & 68 & 102 & 10 & 68 & 4 \\
+inclusion & Baseline (scratch init) & 182 & 144 & 38 & 51 & 33 & 9 \\
+inclusion & EMA (P3-P5) & 182 & 138 & 44 & 45 & 29 & 9 \\
+inclusion & CBAM (P3-P5) & 182 & 139 & 43 & 34 & 31 & 10 \\
+patches & Baseline (scratch init) & 196 & 179 & 17 & 18 & 23 & 6 \\
+patches & EMA (P3-P5) & 196 & 185 & 11 & 23 & 19 & 9 \\
+patches & CBAM (P3-P5) & 196 & 182 & 14 & 17 & 27 & 6 \\
+pitted\_surface & Baseline (scratch init) & 73 & 60 & 13 & 2 & 6 & 6 \\
+pitted\_surface & EMA (P3-P5) & 73 & 60 & 13 & 0 & 7 & 6 \\
+pitted\_surface & CBAM (P3-P5) & 73 & 62 & 11 & 0 & 7 & 8 \\
+rolled-in\_scale & Baseline (scratch init) & 127 & 91 & 36 & 12 & 47 & 6 \\
+rolled-in\_scale & EMA (P3-P5) & 127 & 89 & 38 & 19 & 59 & 11 \\
+rolled-in\_scale & CBAM (P3-P5) & 127 & 87 & 40 & 8 & 35 & 7 \\
+scratches & Baseline (scratch init) & 86 & 80 & 6 & 16 & 7 & 7 \\
+scratches & EMA (P3-P5) & 86 & 79 & 7 & 14 & 7 & 4 \\
+scratches & CBAM (P3-P5) & 86 & 78 & 8 & 14 & 10 & 3 \\
+\bottomrule
+\end{tabularx}
+\par\vspace{4pt}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}*{5}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Model} & \textbf{TP} & \textbf{FN} & \textbf{FP\_bg} & \textbf{FP\_loc} & \textbf{FP\_total} \\
+\midrule
+Baseline (scratch init) & 491 & 343 & 18 & 48 & 70 \\
+EMA (P3-P5) & 518 & 316 & 34 & 74 & 111 \\
+CBAM (P3-P5) & 479 & 355 & 20 & 53 & 83 \\
+\bottomrule
+\end{tabularx}
+\par\vspace{4pt}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}*{6}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Model} & \textbf{$\Delta$TP in (0.25, 0.5)} & \textbf{$\Delta$FP in (0.25, 0.5)} & \textbf{Band precision} & \textbf{TP $\geq$ 0.5} & \textbf{FP $\geq$ 0.5} & \textbf{Max recall @0.25} \\
+\midrule
+Baseline (scratch init) & 136 & 267 & 0.337 & 491 & 70 & 0.752 \\
+EMA (P3-P5) & 115 & 248 & 0.317 & 518 & 111 & 0.759 \\
+\bottomrule
+\end{tabularx}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\scriptsize\raggedright
+\emph{EMA reaches a slightly higher maximum recall at conf = 0.25 (0.759 vs. 0.752) and retains more true positives at conf $\geq$ 0.5 (518 vs. 491), but at the cost of more false positives; its medium-band precision is not higher (0.317 vs. 0.337). The net AP difference is small and comparable to run-to-run variability.}\par
+\emph{FP\_bg: IoU \textless{} 0.1 with every GT; FP\_loc: best same-class IoU in [0.1, 0.5); FP\_cls: IoU $\geq$ 0.5 with a wrong class; FP\_dup: duplicate detections; FN: unmatched ground truth.}\par
+\emph{Inference settings: FP32, imgsz = 640, NMS IoU = 0.7, max\_det = 300; all models are evaluated with the same pipeline, so comparisons between models are consistent.}\par
+\end{minipage}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig4_error_composition.png}
+\caption{Error composition at conf = 0.25: true positives vs. missed defects (left) and false-positive decomposition by error type (right).}
+\label{fig:error}
+\end{figure}
+
+\subsection{Ablations}
+
+\textbf{Module choice.} CBAM (mAP50-95 $0.463 \pm 0.007$) and EMA ($0.465 \pm 0.005$) are statistically indistinguishable (same-seed paired t-test: p = 0.55 for mAP50-95, p = 0.85 for mAP50); CAA is slightly lower ($0.458 \pm 0.008$, n = 3; p = 0.52 for mAP50-95 vs. EMA). No attention formulation showed a statistically significant advantage in the P3--P5 branches. \textbf{Placement.} EMA-Light (P3 + P4) matches full EMA accuracy ($0.465 \pm 0.006$ vs. $0.465 \pm 0.005$) at 6.20 ms instead of 6.82 ms, indicating that the P5 insertion is not needed for overall AP. \textbf{Regression loss.} Replacing CIoU with WIoU v3 ($\gamma = 1.9$, $\delta = 3$, official momentum) on the scratch baseline yields +0.003 mAP50-95 (0.460$\rightarrow$0.463, n = 3), within run-to-run variability; we report it as a negative result and do not combine it with EMA. This is consistent with the error analysis: the dominant errors are misses and coarse localization, which WIoU's anchor reweighting does not address.
+
+\subsection{Attention visualization}
+
+EMA weight maps on P3 show axis-separable coordinate gates and content-dependent cross-spatial modulation aligned with defect textures, consistent with the intended global context modeling. Maps are contrast-stretched (2nd--98th percentile) for visualization only; we deliberately avoid gradient-based saliency comparisons across different layer types.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/fig5_attention_maps.png}
+\caption{EMA attention weights on the P3 branch: coordinate gate (middle) and cross-spatial weights (right). Maps are contrast-stretched for visualization.}
+\label{fig:attention}
+\end{figure}
+
+\subsection{Baseline control: COCO head and backbone/neck effects}\label{sec:baseline-control}
+
+Three baselines were trained with the identical protocol, split, and five seeds: scratch (S), matched-width pretrained (M; backbone/neck transferred into the 64-channel graph, head random), and stock COCO-pretrained (W; 80-channel classification branch, re-headed to six outputs).
+
+\begin{center}
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Baseline} & \textbf{Cls-branch ch.} & \textbf{mAP50} & \textbf{mAP50-95} \\
+\midrule
+S scratch & 64 & $0.7851 \pm 0.0086$ & $0.4602 \pm 0.0065$ \\
+M matched-width pretrained & 64 & $0.7820 \pm 0.0069$ & $0.4527 \pm 0.0021$ \\
+W stock COCO-pretrained & 80 & $0.7674 \pm 0.0053$ & $0.4497 \pm 0.0030$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Same-seed paired t-tests (df = 4) decompose the total S$\rightarrow$W gap of $-1.77$ pp mAP50 and $-1.05$ pp mAP50-95. Transferring backbone/neck weights alone (S$\rightarrow$M) changes mAP50 by $-0.31$ pp (t = $-0.71$, p = 0.52) and mAP50-95 by $-0.75$ pp (t = $-2.67$, p = 0.056). Restoring the COCO detection head (M$\rightarrow$W) changes mAP50 by $-1.46$ pp (t = $-4.56$, p = 0.010) and mAP50-95 by $-0.30$ pp (t = $-3.68$, p = 0.021). This step changes three coupled factors at once---the classification branch is widened from 64 to 80 channels (its six class outputs are re-initialized), its feature convolutions are COCO-initialized instead of random, and the box-regression branch is COCO-initialized instead of random---so we attribute the gap to the COCO head as a whole and do not claim to isolate head width. The decomposition is metric-dependent. On mAP50, about 83\% of the gap arises at the head-restoration step rather than from backbone/neck transfer, whose effect is not significant (p = 0.52). On mAP50-95 the split is reversed: matched-width transfer accounts for about 72\% of the gap ($-0.75$ of $-1.05$ pp; p = 0.056) and head restoration for about 28\% ($-0.30$ pp; p = 0.021). These shares are specific to the S$\rightarrow$M$\rightarrow$W decomposition order, and because the two steps can interact, a different attribution ordering need not split the gap identically. On both metrics the point estimates of the pretrained controls lie below scratch, so the transferred features are, if anything, slightly harmful on this small dataset. The two 64-channel models are identical in parameters and compute (2.583 M, 6.377 GFLOPs); the stock baseline carries 2.598 M and 6.443 GFLOPs.
+
+This decomposition reconciles our results with earlier reports. Under the conventional protocol (stock pretrained baseline versus YAML-built EMA), the same EMA models appear to gain +2.33 pp mAP50 and +1.50 pp mAP50-95 (p = 0.010 and p = 0.0076). Against the matched-width control, the gain shrinks to +0.87 pp mAP50 (p = 0.15) and +1.20 pp mAP50-95 (p = 0.013); against scratch, it is +0.56 pp and +0.45 pp (p = 0.34 and p = 0.19). Because the two 64-channel controls are not significantly different in mAP50 (p = 0.52) and their mAP50-95 difference is borderline (p = 0.056), the honest reading is that EMA's benefit is small (0.5--1.2 pp), at the edge of significance, and sensitive to how the baseline is constructed. Section~\ref{sec:cross-dataset} asks whether this baseline sensitivity is a property of NEU-DET or of the protocol itself.
+
+\subsection{Cross-dataset check on GC10-DET}\label{sec:cross-dataset}
+
+To test whether the baseline artifact generalizes, we repeated the four-way comparison on GC10-DET (Lv et al. 2020), a second public steel surface defect benchmark. The public VOC-format release we use provides 2306 grayscale images of $2048 \times 1000$ px, of which 2280 carry annotations (3541 defect instances) over 10 classes: punch, weld\_line, crescent\_gap, water\_spot, oil\_spot, silk\_spot, inclusion, rolled\_pit, crease, and waist\_folding. Our fixed 8:2 split (seed 42, sha256-verified) gives 1845 training and 461 validation images with 686 validation instances; images are resized to $640 \times 640$ and the protocol, augmentations, and evaluation code are identical to those used for NEU-DET. Only the seed budget is reduced to three (42, 0, 1).
+
+On GC10-DET, the direction of the baseline bias reverses. Training from scratch gives $0.662 \pm 0.010$ mAP50 and $0.349 \pm 0.001$ mAP50-95. The matched-width control reaches $0.684 \pm 0.007$ / $0.339 \pm 0.003$ (+2.2 pp mAP50, p = 0.11; $-1.0$ pp mAP50-95, p = 0.023), and the stock COCO baseline reaches $0.694 \pm 0.012$ / $0.358 \pm 0.005$ (+3.2 pp mAP50, p = 0.0071; +1.0 pp mAP50-95, p = 0.11). The COCO detection head is therefore not harmful here: the isolated M$\rightarrow$W change is +1.0 pp mAP50 (p = 0.42) and +1.9 pp mAP50-95 (p = 0.058, at the edge of significance), whereas the significant W-vs-scratch gap is confined to mAP50 (p = 0.0071; mAP50-95 p = 0.11) and mixes head construction with the matched-width difference. Because the M$\rightarrow$W contrast jointly changes the classification-branch width and the COCO initialization of both head branches, we do not attribute this gain to a single factor. The matched-width transfer no longer reproduces scratch performance either (it gains 2.2 pp mAP50 but loses 1.0 pp mAP50-95, p = 0.023), so neither initialization nor head construction behaves as a fixed additive offset across datasets.
+
+The consequence for how attention gains are reported is a change of sign rather than of magnitude. EMA on GC10-DET reaches $0.676 \pm 0.017$ / $0.344 \pm 0.003$: +1.4 pp mAP50 and $-0.5$ pp mAP50-95 against the scratch baseline (p = 0.30 and p = 0.12), but $-1.8$ pp mAP50 and $-1.4$ pp mAP50-95 against the stock baseline (p = 0.16 and p = 0.019). The same module, trained on the same seeds, thus appears to be a +1.4 pp improvement or a $-1.8$ pp regression depending only on which baseline it is compared with. Across the two datasets, the baseline-induced shift in mAP50 (1.8 pp on NEU-DET, 3.2 pp on GC10-DET; $\approx$1.0 pp in mAP50-95) is larger than any baseline-controlled attention effect we measured (0.6--1.4 pp mAP50), and its sign follows the dataset rather than the module: on GC10-DET, the conventional protocol is conservative, the mirror image of the inflation observed on NEU-DET.
+
+Three caveats apply. First, GC10-DET uses three seeds (df = 2), so only three comparisons reach p \textless{} 0.05 (S$\rightarrow$M mAP50-95, p = 0.023; S$\rightarrow$W mAP50, p = 0.0071; EMA$-$W mAP50-95, p = 0.019) and the remaining comparisons are directional. Second, the reversed bias coincides with a change in dataset scale, class count, and native resolution, and we therefore cannot attribute it to a single dataset property without a controlled sweep. Third, absolute AP is much lower on GC10-DET (0.66 vs. 0.79 mAP50), likely because its defects are thinner and longer and an image can contain several defects.
+
+\begin{table}[htbp]
+\centering
+\caption{Cross-dataset comparison of baseline construction and its effect on the reported EMA gain (mean$\pm$std; n = 5 for NEU-DET, n = 3 for GC10-DET). E$-$S: EMA vs. scratch baseline; E$-$W: EMA vs. stock COCO-pretrained baseline; parentheses: paired t-test p-value.}
+\label{tab:cross-dataset}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}*{7}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Dataset} & \textbf{n} & \textbf{S scratch (64-ch)} & \textbf{M matched-width pretrained (64-ch)} & \textbf{W stock COCO-pretrained (80-ch cls branch)} & \textbf{EMA on scratch (64-ch)} & \textbf{E$-$S} & \textbf{E$-$W} \\
+\midrule
+NEU-DET & 5 & $0.785 \pm 0.009$ & $0.782 \pm 0.007$ & $0.767 \pm 0.005$ & $0.791 \pm 0.008$ & +0.56 pp (0.336) & +2.33 pp (0.010) \\
+GC10-DET & 3 & $0.662 \pm 0.010$ & $0.684 \pm 0.007$ & $0.694 \pm 0.012$ & $0.676 \pm 0.017$ & +1.41 pp (0.300) & -1.76 pp (0.159) \\
+\bottomrule
+\end{tabularx}
+\par\vspace{4pt}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}*{7}{>{\centering\arraybackslash}X}}
+\toprule
+\textbf{Dataset} & \textbf{n} & \textbf{S scratch (64-ch)} & \textbf{M matched-width pretrained (64-ch)} & \textbf{W stock COCO-pretrained (80-ch cls branch)} & \textbf{EMA on scratch (64-ch)} & \textbf{E$-$S} & \textbf{E$-$W} \\
+\midrule
+NEU-DET & 5 & $0.460 \pm 0.006$ & $0.453 \pm 0.002$ & $0.450 \pm 0.003$ & $0.465 \pm 0.005$ & +0.45 pp (0.193) & +1.50 pp (0.008) \\
+GC10-DET & 3 & $0.349 \pm 0.001$ & $0.339 \pm 0.003$ & $0.358 \pm 0.005$ & $0.344 \pm 0.003$ & -0.46 pp (0.115) & -1.42 pp (0.019) \\
+\bottomrule
+\end{tabularx}
+\par\vspace{3pt}
+\begin{minipage}{\linewidth}\scriptsize\raggedright
+\emph{All models share the same protocol (300 epochs, AdamW, 640 px, batch 64) and the same seeds per dataset (5 for NEU-DET, 3 for GC10-DET). E$-$S is the gain against the scratch baseline, E$-$W the gain that the conventional protocol (stock COCO-pretrained baseline) would report; parentheses give the paired t-test p-value. The sign of E$-$W flips between datasets because the stock baseline is 1.8 pp worse than scratch on NEU-DET but 3.2 pp better on GC10-DET.}\par
+\end{minipage}
+\end{table}
+
+\section{Discussion}
+
+Three practical conclusions follow. First, \textbf{how the baseline is built is a first-order confound for small AP differences}. On NEU-DET, restoring the COCO detection head (a wider 80-channel classification branch with COCO-initialized feature layers and a COCO-initialized box branch) moves mAP50 by $-1.5$ pp (p = 0.010) and mAP50-95 by $-0.30$ pp (p = 0.021), more in mAP50 than the baseline-controlled attention effects tested here. Backbone/neck transfer alone is not significant in mAP50 ($-0.3$ pp, p = 0.52), but its point estimate in mAP50-95 is larger ($-0.75$ pp, p = 0.056, accounting for $\approx$72\% of the gap) and reaches significance on GC10-DET (p = 0.023 for mAP50-95). Studies that fine-tune stock COCO weights against YAML-built variants therefore report a baseline-induced shift whose size and metric dependence should be stated explicitly. The GC10-DET repetition shows that this shift is not always inflationary: the stock baseline was 1.8 pp worse than scratch in mAP50 on NEU-DET but 3.2 pp better on GC10-DET, so the same protocol deflates rather than inflates the reported gain. The practical rule is therefore symmetric---build every variant and its baseline by the same procedure, and state which procedure was used---because neither sign can be assumed in advance. Second, \textbf{module choice was not a significant factor in our comparisons}: under the same protocol and seeds, EMA, CBAM, and CAA were statistically indistinguishable, so claims of module superiority from single-run comparisons should be treated cautiously. Dropping the P5 insertion (P3 + P4) matched the full P3--P5 placement (mAP50-95 p = 0.91) at 0.62 ms less latency, so the P5 insertion can be omitted in this setting; because no low-resolution-only or P5-only placement was tested, we do not claim that high-resolution placement is generally superior. Third, \textbf{multi-seed reporting is essential}: the same EMA comparison yields p = 0.008 against the stock baseline and p = 0.19 against scratch in mAP50-95 depending on what is held fixed, and per-seed variation (sd $\approx$0.006) is of the same order as the effect itself.
+
+\textbf{Limitations.} (i) Two datasets are studied, both small; the GC10-DET check uses three seeds, and the reversal of the baseline bias coincides with changes in scale, class count, and resolution, so its cause is not isolated. (ii) The main EMA effect is not statistically significant at n = 5 against the scratch baseline; a larger seed budget would be required to resolve effects below $\sim$0.5 pp. (iii) CAA/EMA-Light/WIoU ablations and all GC10-DET runs use three seeds, so small effects cannot be resolved. (iv) Latency is measured as forward-only on one GPU model, without NMS or I/O. (v) Our head control does not separate the classification-branch width (64 vs. 80 channels), the COCO initialization of its feature layers, and the COCO initialization of the box-regression branch, because all three change together when the COCO head is restored. Other protocol choices, such as the epoch budget and augmentation policy, were held fixed and not swept.
+
+\section{Conclusions}
+
+Under a unified protocol with five seeds and identical random initialization, inserting context attention into the P3--P5 detection branches of YOLO11n yields only a small, nonsignificant NEU-DET improvement (+0.6 pp mAP50 and +0.45 pp mAP50-95; p = 0.34 and p = 0.19) at +38\% inference latency. Error decomposition attributes even this small gain to a handful of recovered low-contrast misses rather than to background suppression, and ablations show no statistically significant differences among the modules tested (EMA, CBAM, CAA) while dropping the P5 insertion saves latency at no accuracy cost. A three-way baseline control shows that baseline construction---the COCO detection head and, to a dataset-dependent degree, backbone/neck initialization---mainly drives the apparent advantage of attention modules in this literature: on NEU-DET, restoring the COCO detection head costs 1.5 pp mAP50 (p = 0.010) and 0.30 pp mAP50-95 (p = 0.021), whereas backbone/neck transfer changes mAP50 by 0.3 pp (p = 0.52) and mAP50-95 by 0.75 pp (p = 0.056). The decomposition is therefore metric-dependent: on mAP50 the head dominates, whereas on mAP50-95 backbone/neck transfer accounts for the larger share ($\approx$72\% vs. 28\%). A repetition on GC10-DET shows that this artifact is dataset-dependent and can reverse sign---there the stock baseline is 3.2 pp mAP50 better than scratch (p = 0.0071), so the identical EMA models appear 1.8 pp worse instead of 2.3 pp better. We therefore recommend that studies of small architectural modifications on small benchmarks report multi-seed results against a baseline built using the same procedure, because the baseline choice moved the reported mAP50 difference by 1.8--3.2 pp ($\approx$1.0 pp mAP50-95) in either direction. Because no low-resolution-only or P5-only placement was tested, claims about module superiority and placement require further controlled experiments. Future work includes cost-reduced attention for the P3 branch and a controlled study of which dataset properties determine the sign of the baseline bias.
+
+\section*{References}
+\begingroup
+\small
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\noindent\hangindent=1.2em\hangafter=1 Cai X, Lai Q, Wang Y, Wang W, Sun Z, Yao Y. 2024. Poly kernel inception network for remote sensing detection. In: \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}. arXiv:2403.06258.\par
+\noindent\hangindent=1.2em\hangafter=1 Chen Z, Fan W, Guo B. 2026. ELG-YOLO: multi-scale feature fusion and attention mechanisms for enhanced steel surface defect detection. \textit{IEEE Access} 14:5660--5674. DOI: 10.1109/ACCESS.2025.3649757.\par
+\noindent\hangindent=1.2em\hangafter=1 Chu Y, Yu X, Rong X. 2024. A lightweight strip steel surface defect detection network based on improved YOLOv8. \textit{Sensors} 24(19):6495. DOI: 10.3390/s24196495.\par
+\noindent\hangindent=1.2em\hangafter=1 Hou Q, Zhou D, Feng J. 2021. Coordinate attention for efficient mobile network design. In: \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}. 13713--13722.\par
+\noindent\hangindent=1.2em\hangafter=1 Hu J, Shen L, Sun G. 2018. Squeeze-and-excitation networks. In: \textit{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)}. 7132--7141.\par
+\noindent\hangindent=1.2em\hangafter=1 Jocher G, Qiu J. 2024. Ultralytics YOLO11. Available at \url{https://github.com/ultralytics/ultralytics}.\par
+\noindent\hangindent=1.2em\hangafter=1 Liu Y, Wang P, Zhang Y. 2025. Finite element method-YOLO: lightweight steel strip surface defect detection algorithm. \textit{Applied Sciences} 15(21):11328. DOI: 10.3390/app152111328.\par
+\noindent\hangindent=1.2em\hangafter=1 Lv X, Duan F, Jiang J, Fu X, Gan L. 2020. Deep metallic surface defect detection: the new benchmark and detection network. \textit{Sensors} 20(6):1562. DOI: 10.3390/s20061562.\par
+\noindent\hangindent=1.2em\hangafter=1 Ouyang D, He S, Zhang G, Luo M, Guo H, Zhan J, Huang Z. 2023. Efficient multi-scale attention module with cross-spatial learning. In: \textit{Proceedings of the IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)}. arXiv:2305.13563.\par
+\noindent\hangindent=1.2em\hangafter=1 Song K, Yan Y. 2013. A noise robust method based on completed local binary patterns for hot-rolled steel strip surface defects. \textit{Applied Surface Science} 285:858--864.\par
+\noindent\hangindent=1.2em\hangafter=1 Tong Z, Chen Y, Xu Z, Yu R. 2023. Wise-IoU: bounding box regression loss with dynamic focusing mechanism. arXiv:2301.10051.\par
+\noindent\hangindent=1.2em\hangafter=1 Wang Z, Zhou W, Li Y. 2026. MSAF-YOLO: an efficient multi-scale attention fusion network for high-precision steel surface defect detection. \textit{Measurement} 257:118640. DOI: 10.1016/j.measurement.2025.118640.\par
+\noindent\hangindent=1.2em\hangafter=1 Woo S, Park J, Lee JY, Kweon IS. 2018. CBAM: convolutional block attention module. In: \textit{Proceedings of the European Conference on Computer Vision (ECCV)}. 3--19.\par
+\noindent\hangindent=1.2em\hangafter=1 Zheng Z, Wang P, Liu W, Li J, Ye R, Ren D. 2020. Distance-IoU loss: faster and better learning for bounding box regression. In: \textit{Proceedings of the AAAI Conference on Artificial Intelligence}. 12993--13000. arXiv:1911.08287.\par
+\endgroup
+
+\section*{Declarations}
+\begin{itemize}[leftmargin=1.6em,itemsep=1pt]
+\item \textbf{Author contributions}: A.L. and S.Z. contributed to the conceptualization, methodology, and revision of the study. A.L. developed the software, performed the experiments, analyzed the data, and wrote the original draft. S.Z. contributed to the interpretation of the results and writing---review and editing. Both authors read and approved the final manuscript.
+\item \textbf{Funding}: This research received no external funding.
+\item \textbf{Conflict of interest}: The authors declare no conflict of interest.
+\item \textbf{Data availability}: NEU-DET and GC10-DET are publicly available; the fixed split manifests (with sha256), configurations, and evaluation scripts are provided with the code release.
+\item \textbf{Code availability}: The source code, configurations, fixed data splits, and evaluation scripts are publicly available at \url{https://github.com/ancai/mind-the-baseline.}
+\item \textbf{Use of AI tools}: AI-assisted tools were used to support language editing and code development. They were not used to generate scientific results, figures, or conclusions; the authors verified all content and take full responsibility for the manuscript.
+\end{itemize}
+
+\appendix
+\footnotesize
+\sloppy
+\section{Reproducibility}\label{app:repro}
+\begin{itemize}[leftmargin=1.6em,itemsep=1pt]
+\item Split manifests: \texttt{splits/\allowbreak{}neu-\allowbreak{}det-\allowbreak{}8-\allowbreak{}2-\allowbreak{}seed42.json} (sha256 \texttt{17ab9ff2…1aac1}, 1440/360) and \texttt{splits/\allowbreak{}gc10-\allowbreak{}det-\allowbreak{}8-\allowbreak{}2-\allowbreak{}seed42.json} (sha256 \texttt{40b585dd…d552}, 1845/461), both fixed for all runs of the respective dataset.
+\item GC10-DET data: public VOC-format release; \texttt{python datasets/\allowbreak{}build\_\allowbreak{}gc10.py --voc-\allowbreak{}root \textless{}VOC2007\textgreater{}} converts annotations to YOLO format (10 classes, 3541 instances; one unlabeled noise box dropped), writes \texttt{datasets/\allowbreak{}GC10-\allowbreak{}DET/\allowbreak{}\{images,\allowbreak{}labels\}/\allowbreak{}\{train,\allowbreak{}val\}}, the split manifest, and \texttt{gc10-\allowbreak{}det.yml}.
+\item Configs: \texttt{configs/\allowbreak{}train\_\allowbreak{}baseline.yaml} (shared protocol); \texttt{configs/\allowbreak{}models/\allowbreak{}yolo11n.yaml} (scratch baseline), \texttt{configs/\allowbreak{}models/\allowbreak{}yolo11n-\allowbreak{}ema.yaml}, \texttt{configs/\allowbreak{}models/\allowbreak{}yolo11n-\allowbreak{}ema-\allowbreak{}p34.yaml}, \texttt{configs/\allowbreak{}models/\allowbreak{}yolo11n-\allowbreak{}cbam.yaml}, \texttt{configs/\allowbreak{}models/\allowbreak{}yolo11n-\allowbreak{}caa.yaml} (variants). All primary models are trained from these YAML files without pretrained weights; the M and W controls load pretrained weights as described in Section~\ref{sec:baseline-control}.
+\item Baseline controls: (i) matched-width pretrained, \texttt{python train.py --config configs/\allowbreak{}train\_\allowbreak{}baseline.yaml --model configs/\allowbreak{}models/\allowbreak{}yolo11n.yaml --init-\allowbreak{}weights models/\allowbreak{}yolo11n.pt --seed S --name baseline\_\allowbreak{}pretmatched\_\allowbreak{}seedS}, which transfers only shape-compatible backbone/neck tensors into the 64-channel graph; (ii) stock COCO-pretrained, the same command with \texttt{--model models/\allowbreak{}yolo11n.pt} and no \texttt{--init-\allowbreak{}weights}.
+\item Code: \texttt{train.py}, \texttt{tools/\allowbreak{}evaluate.py}, \texttt{tools/\allowbreak{}benchmark.py}, \texttt{tools/\allowbreak{}bench\_\allowbreak{}all.py}, \texttt{tools/\allowbreak{}aggregate.py}, \texttt{tools/\allowbreak{}error\_\allowbreak{}analysis.py}, \texttt{tools/\allowbreak{}attention\_\allowbreak{}maps.py}, \texttt{tools/\allowbreak{}paper\_\allowbreak{}figures.py}; custom modules in \texttt{src/\allowbreak{}modules/\allowbreak{}}.
+\item Retraining from scratch: \texttt{bash tools/\allowbreak{}retrain\_\allowbreak{}scratch.sh} reproduces the five baseline seeds and the three WIoU seeds; \texttt{bash tools/\allowbreak{}run\_\allowbreak{}gc10.sh} and \texttt{bash tools/\allowbreak{}run\_\allowbreak{}gc10\_\allowbreak{}ema.sh} reproduce the GC10-DET runs.
+\item Result-file map: \texttt{baseline\_\allowbreak{}scratch\_\allowbreak{}seed*.json} = S; \texttt{baseline\_\allowbreak{}pretmatched\_\allowbreak{}seed*.json} = M; \texttt{baseline\_\allowbreak{}yolo11n\_\allowbreak{}unified.json} (seed 42) plus \texttt{baseline\_\allowbreak{}yolo11n\_\allowbreak{}seed\{0,\allowbreak{}1,\allowbreak{}2,\allowbreak{}3\}.json} = W; \texttt{baseline\_\allowbreak{}yolo11n\_\allowbreak{}ema.json} plus \texttt{baseline\_\allowbreak{}yolo11n\_\allowbreak{}ema\_\allowbreak{}seed*.json} = EMA; \texttt{*\_\allowbreak{}cbam\_\allowbreak{}seed*}, \texttt{*\_\allowbreak{}caa\_\allowbreak{}seed*}, \texttt{*\_\allowbreak{}ema\_\allowbreak{}p34\_\allowbreak{}seed*} and \texttt{baseline\_\allowbreak{}scratch\_\allowbreak{}wiou\_\allowbreak{}seed*} cover the remaining rows.
+\item All tables and most figures regenerate via \texttt{python tools/\allowbreak{}paper\_\allowbreak{}figures.py} + \texttt{python tools/\allowbreak{}attention\_\allowbreak{}maps.py}; Table~\ref{tab:cross-dataset} via \texttt{python tools/\allowbreak{}gc10\_\allowbreak{}tables.py}. Figure~\ref{fig:training} requires the per-run training curves (\texttt{results.csv} under \texttt{runs/\allowbreak{}detect/\allowbreak{}}), which are not included in the code release.
+\item Best checkpoints and per-run training curves are available from the corresponding author upon reasonable request.
+\end{itemize}
+\end{document}

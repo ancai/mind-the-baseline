@@ -1,0 +1,39 @@
+# Stage 0 统一训练协议：所有基线与改进模型共用，仅替换 model 字段。
+model: models/yolo11n.pt
+data: neu-det.yml
+
+# 训练规模
+epochs: 300
+patience: 300        # 与 epochs 相同，关闭早停，保证所有模型轮数一致
+imgsz: 640
+batch: 64
+device: 0
+workers: 8
+cache: false
+
+# 优化器（小数据集下 AdamW 比 SGD 更稳，显式固定避免 auto 随配置漂移）
+optimizer: AdamW
+lr0: 0.001
+lrf: 0.01
+momentum: 0.937
+weight_decay: 0.0005
+warmup_epochs: 3.0
+cos_lr: false
+
+# 复现性
+seed: 42
+deterministic: true
+amp: true
+
+# 数据增强（保持默认，不额外引入变量）
+mosaic: 1.0
+close_mosaic: 10
+scale: 0.5
+fliplr: 0.5
+
+# 验证与输出
+val: true
+plots: true
+save_period: -1
+name: baseline_yolo11n
+exist_ok: false

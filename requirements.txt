@@ -1,0 +1,6 @@
+# 远端环境：Python 3.12 / torch 2.3.0+cu121 / CUDA 12.1
+# torch 请按硬件自行安装（CUDA 用户装 cu121 轮子，CPU/Mac 用户装默认轮子）；
+# ultralytics 会传递安装 numpy / opencv-python / matplotlib / pandas / scipy / pillow。
+ultralytics==8.4.227
+pyyaml       # train.py 直接 import yaml（ultralytics 8.4 自带解析器，不再传递安装 pyyaml）
+python-docx  # tools/build_docx.py 生成 Word 手稿
